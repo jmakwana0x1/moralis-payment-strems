@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "skills": {
+    "moralis-streams-api": {
+      "source": "MoralisWEb3/onchain-skills",
+      "sourceType": "github",
+      "computedHash": "12519f3adcd1598073803a3a800703cb4db450efa49f9b95b6eba570dbd43ca0"
+    }
+  }
+}

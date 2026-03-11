@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Crypto Payment</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f1117; color: #e1e4e8; min-height: 100vh; display: flex; justify-content: center; align-items: center; }
+    .container { max-width: 480px; width: 100%; padding: 24px; }
+    h1 { font-size: 24px; text-align: center; margin-bottom: 8px; }
+    .subtitle { text-align: center; color: #8b949e; font-size: 14px; margin-bottom: 32px; }
+    .chain-badge { display: inline-block; background: #1c2128; border: 1px solid #30363d; padding: 2px 8px; border-radius: 12px; font-size: 11px; color: #7ee787; }
+
+    /* Form */
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-size: 13px; color: #8b949e; margin-bottom: 6px; }
+    input { width: 100%; padding: 10px 12px; background: #161b22; border: 1px solid #30363d; border-radius: 8px; color: #e1e4e8; font-size: 15px; outline: none; transition: border-color 0.2s; }
+    input:focus { border-color: #58a6ff; }
+    input::placeholder { color: #484f58; }
+    button { width: 100%; padding: 12px; background: #238636; border: none; border-radius: 8px; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+    button:hover { background: #2ea043; }
+    button:disabled { background: #21262d; color: #484f58; cursor: not-allowed; }
+    .btn-secondary { background: #30363d; margin-top: 8px; }
+    .btn-secondary:hover { background: #3d444d; }
+
+    /* Payment display */
+    .payment-card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 24px; text-align: center; margin-top: 24px; }
+    .qr-container { background: #fff; border-radius: 8px; padding: 12px; display: inline-block; margin: 16px 0; }
+    .qr-container img { display: block; width: 250px; height: 250px; }
+    .payment-details { margin: 16px 0; }
+    .payment-details .amount { font-size: 28px; font-weight: 700; color: #fff; }
+    .payment-details .amount span { font-size: 16px; color: #8b949e; }
+    .address-row { display: flex; align-items: center; gap: 8px; background: #0d1117; border-radius: 6px; padding: 8px 12px; margin-top: 12px; }
+    .address-row code { flex: 1; font-size: 12px; color: #79c0ff; word-break: break-all; }
+    .copy-btn { background: none; border: 1px solid #30363d; border-radius: 4px; color: #8b949e; padding: 4px 8px; font-size: 12px; width: auto; cursor: pointer; }
+    .copy-btn:hover { color: #e1e4e8; border-color: #484f58; }
+
+    /* Status */
+    .status-container { margin-top: 20px; }
+    .status-bar { display: flex; justify-content: space-between; margin-bottom: 12px; position: relative; }
+    .status-bar::before { content: ''; position: absolute; top: 14px; left: 20px; right: 20px; height: 2px; background: #21262d; }
+    .status-step { display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; z-index: 1; }
+    .status-dot { width: 28px; height: 28px; border-radius: 50%; background: #21262d; border: 2px solid #30363d; display: flex; align-items: center; justify-content: center; font-size: 12px; transition: all 0.3s; }
+    .status-dot.active { background: #1f6feb; border-color: #58a6ff; box-shadow: 0 0 12px rgba(88,166,255,0.3); }
+    .status-dot.done { background: #238636; border-color: #2ea043; }
+    .status-label { font-size: 11px; color: #484f58; }
+    .status-label.active { color: #58a6ff; }
+    .status-label.done { color: #7ee787; }
+
+    .status-message { text-align: center; padding: 12px; background: #0d1117; border-radius: 8px; font-size: 13px; color: #8b949e; }
+    .status-message.complete { background: #0d2818; color: #7ee787; border: 1px solid #238636; }
+
+    .tx-link { display: block; margin-top: 12px; font-size: 12px; color: #58a6ff; text-decoration: none; word-break: break-all; }
+    .tx-link:hover { text-decoration: underline; }
+
+    /* Verify section */
+    .verify-section { margin-top: 16px; padding-top: 16px; border-top: 1px solid #21262d; }
+    .verify-section input { margin-bottom: 8px; font-size: 13px; }
+
+    .error { color: #f85149; background: #2d1014; border: 1px solid #f8514933; padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-top: 12px; }
+    .hidden { display: none; }
+
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+    .pulsing { animation: pulse 2s ease-in-out infinite; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Crypto Payment</h1>
+    <p class="subtitle">Accept ETH payments on <span class="chain-badge">Sepolia Testnet</span></p>
+
+    <!-- Payment Form -->
+    <div id="formSection">
+      <div class="form-group">
+        <label for="walletAddress">Merchant Wallet Address</label>
+        <input type="text" id="walletAddress" placeholder="0x..." />
+      </div>
+      <div class="form-group">
+        <label for="amountEth">Amount (ETH)</label>
+        <input type="number" id="amountEth" placeholder="0.01" step="0.001" min="0.0001" />
+      </div>
+      <button id="createBtn" onclick="createPayment()">Generate Payment</button>
+      <div id="formError" class="error hidden"></div>
+    </div>
+
+    <!-- Payment Display -->
+    <div id="paymentSection" class="hidden">
+      <div class="payment-card">
+        <div class="payment-details">
+          <div class="amount" id="displayAmount">0.01 <span>ETH</span></div>
+        </div>
+
+        <div class="qr-container">
+          <img id="qrImage" alt="Payment QR Code" />
+        </div>
+
+        <div class="address-row">
+          <code id="displayAddress"></code>
+          <button class="copy-btn" onclick="copyAddress()">Copy</button>
+        </div>
+
+        <!-- Status Bar -->
+        <div class="status-container">
+          <div class="status-bar">
+            <div class="status-step">
+              <div class="status-dot active" id="dot-waiting">1</div>
+              <span class="status-label active" id="label-waiting">Waiting</span>
+            </div>
+            <div class="status-step">
+              <div class="status-dot" id="dot-detected">2</div>
+              <span class="status-label" id="label-detected">Detected</span>
+            </div>
+            <div class="status-step">
+              <div class="status-dot" id="dot-confirming">3</div>
+              <span class="status-label" id="label-confirming">Confirming</span>
+            </div>
+            <div class="status-step">
+              <div class="status-dot" id="dot-complete">4</div>
+              <span class="status-label" id="label-complete">Complete</span>
+            </div>
+          </div>
+
+          <div class="status-message pulsing" id="statusMessage">Waiting for payment...</div>
+          <a id="txLink" class="tx-link hidden" href="#" target="_blank"></a>
+        </div>
+
+        <!-- Fallback verification -->
+        <div class="verify-section">
+          <input type="text" id="verifyTxHash" placeholder="Paste transaction hash to verify manually" />
+          <button class="btn-secondary" onclick="verifyManually()">Verify Manually</button>
+        </div>
+      </div>
+
+      <button class="btn-secondary" style="margin-top: 16px" onclick="newPayment()">New Payment</button>
+    </div>
+  </div>
+
+  <script>
+    let currentPaymentId = null;
+    let eventSource = null;
+
+    const statusOrder = ['waiting', 'detected', 'confirming', 'complete'];
+    const statusMessages = {
+      waiting: 'Waiting for payment...',
+      detected: 'Transaction detected!',
+      confirming: 'Confirming on-chain...',
+      complete: 'Payment complete!',
+    };
+
+    async function createPayment() {
+      const walletAddress = document.getElementById('walletAddress').value.trim();
+      const amountEth = document.getElementById('amountEth').value.trim();
+      const errorEl = document.getElementById('formError');
+      const btn = document.getElementById('createBtn');
+
+      errorEl.classList.add('hidden');
+
+      if (!walletAddress || !amountEth) {
+        errorEl.textContent = 'Please fill in both fields.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = 'Setting up stream...';
+
+      try {
+        const res = await fetch('/api/payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ walletAddress, amountEth }),
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || 'Failed to create payment');
+        }
+
+        currentPaymentId = data.paymentId;
+
+        // Update UI
+        document.getElementById('displayAmount').innerHTML = `${data.amountEth} <span>ETH</span>`;
+        document.getElementById('qrImage').src = data.qrCode;
+        document.getElementById('displayAddress').textContent = data.walletAddress;
+
+        document.getElementById('formSection').classList.add('hidden');
+        document.getElementById('paymentSection').classList.remove('hidden');
+
+        updateStatusUI('waiting');
+        connectSSE(currentPaymentId);
+      } catch (err) {
+        errorEl.textContent = err.message;
+        errorEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Generate Payment';
+      }
+    }
+
+    function connectSSE(paymentId) {
+      if (eventSource) eventSource.close();
+
+      eventSource = new EventSource(`/api/payment/${paymentId}/sse`);
+
+      eventSource.onmessage = (event) => {
+        const payment = JSON.parse(event.data);
+        updateStatusUI(payment.status, payment.txHash);
+      };
+
+      eventSource.onerror = () => {
+        console.log('SSE connection error, will retry...');
+      };
+    }
+
+    function updateStatusUI(status, txHash) {
+      const currentIdx = statusOrder.indexOf(status);
+
+      statusOrder.forEach((step, idx) => {
+        const dot = document.getElementById(`dot-${step}`);
+        const label = document.getElementById(`label-${step}`);
+
+        dot.className = 'status-dot';
+        label.className = 'status-label';
+
+        if (idx < currentIdx) {
+          dot.classList.add('done');
+          dot.textContent = '\u2713';
+          label.classList.add('done');
+        } else if (idx === currentIdx) {
+          dot.classList.add('active');
+          dot.textContent = idx + 1;
+          label.classList.add('active');
+        } else {
+          dot.textContent = idx + 1;
+        }
+      });
+
+      const msgEl = document.getElementById('statusMessage');
+      msgEl.textContent = statusMessages[status] || status;
+      msgEl.className = 'status-message';
+
+      if (status === 'complete') {
+        msgEl.classList.add('complete');
+      } else {
+        msgEl.classList.add('pulsing');
+      }
+
+      // Show tx link
+      if (txHash) {
+        const txLink = document.getElementById('txLink');
+        txLink.href = `https://sepolia.etherscan.io/tx/${txHash}`;
+        txLink.textContent = `View on Etherscan: ${txHash.slice(0, 10)}...${txHash.slice(-8)}`;
+        txLink.classList.remove('hidden');
+      }
+    }
+
+    async function verifyManually() {
+      if (!currentPaymentId) return;
+
+      const txHash = document.getElementById('verifyTxHash').value.trim();
+      if (!txHash) return;
+
+      try {
+        const res = await fetch(`/api/verify/${currentPaymentId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ txHash }),
+        });
+
+        const data = await res.json();
+
+        if (data.verified) {
+          updateStatusUI('complete', txHash);
+        } else {
+          alert(data.error || 'Could not verify transaction');
+        }
+      } catch (err) {
+        alert('Verification failed: ' + err.message);
+      }
+    }
+
+    function copyAddress() {
+      const addr = document.getElementById('displayAddress').textContent;
+      navigator.clipboard.writeText(addr);
+      const btn = document.querySelector('.copy-btn');
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = 'Copy', 1500);
+    }
+
+    function newPayment() {
+      if (eventSource) eventSource.close();
+      currentPaymentId = null;
+      document.getElementById('formSection').classList.remove('hidden');
+      document.getElementById('paymentSection').classList.add('hidden');
+      document.getElementById('walletAddress').value = '';
+      document.getElementById('amountEth').value = '';
+      document.getElementById('txLink').classList.add('hidden');
+      document.getElementById('verifyTxHash').value = '';
+    }
+  </script>
+</body>
+</html>
